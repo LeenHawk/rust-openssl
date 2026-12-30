@@ -10,6 +10,10 @@
 #![recursion_limit = "128"] // configure fixed limit across all rust versions
 
 extern crate libc;
+#[cfg(feature = "vendored-compression")]
+extern crate libz_sys;
+#[cfg(feature = "vendored-compression")]
+extern crate zstd_sys;
 pub use std::ffi::c_int;
 
 #[cfg(feature = "unstable_boringssl")]
