@@ -33,11 +33,14 @@ pub fn get_openssl(_target: &str) -> (Vec<PathBuf>, PathBuf) {
 fn enable_compression() {
     use std::{env, fs, os::unix::fs::PermissionsExt};
 
-    let include = |library: &str| {
-        let paths = env::var_os(format!("DEP_{library}_INCLUDE")).expect("library has no headers");
+    // OpenHarmony has zlib in its sysroot, so libz-sys reports no directory there.
+    let include = |library: &str, option: &str| {
+        let Some(paths) = env::var_os(format!("DEP_{library}_INCLUDE")) else {
+            return String::new();
+        };
         // zstd-sys lists several directories; the first one has zstd.h.
         let path = env::split_paths(&paths).next().unwrap();
-        path.display().to_string()
+        format!(r#""--with-{option}-include={}""#, path.display())
     };
     let script = format!(
         r#"#!/bin/sh
@@ -45,14 +48,14 @@ for arg do
   shift
   case "$arg" in
     no-comp | no-zlib-dynamic) ;;
-    no-zlib) set -- "$@" zlib enable-zstd "--with-zlib-include={}" "--with-zstd-include={}" ;;
+    no-zlib) set -- "$@" zlib enable-zstd {} {} ;;
     *) set -- "$@" "$arg" ;;
   esac
 done
 exec "${{PERL:-perl}}" "$@"
 "#,
-        include("Z"),
-        include("ZSTD"),
+        include("Z", "zlib"),
+        include("ZSTD", "zstd"),
     );
     let path = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("configure-perl");
     fs::write(&path, script).unwrap();
